@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Registro de tickets de TI</title>
+<meta name="claude:search" content="Aplicación para registrar y dar seguimiento a los tickets de soporte que atiende el departamento de TI. Permite crear tickets, filtrar por estado, prioridad y categoría, asignar responsables y llevar notas de seguimiento. Similar a una mesa de ayuda o helpdesk sencillo.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#eef2f5;--sf:#fff;--tx:#14212b;--mu:#5b6b78;--ln:#d5dde3;--ac:#0b6e8a;--acx:#fff;--hl:#e3f1f5;
+--p1:#6b7c88;--p2:#b7791f;--p3:#d9480f;--p4:#c92a2a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f171d;--sf:#18232b;--tx:#e6edf1;--mu:#93a4b0;--ln:#2b3a45;--ac:#4cc3e0;--acx:#06222b;--hl:#173039;--p1:#93a4b0;--p2:#e0a93b;--p3:#ff8a4c;--p4:#ff6b6b}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f171d;--sf:#18232b;--tx:#e6edf1;--mu:#93a4b0;--ln:#2b3a45;--ac:#4cc3e0;--acx:#06222b;--hl:#173039;--p1:#93a4b0;--p2:#e0a93b;--p3:#ff8a4c;--p4:#ff6b6b}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 "IBM Plex Sans",system-ui,sans-serif}
+.brand{background:#fff;border-bottom:1px solid #d5dde3}.bi{max-width:1100px;margin:0 auto;padding:10px 16px}.bi img{display:block;height:44px;width:auto}
+.w{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:24px;margin:0;font-weight:600;letter-spacing:-.01em}
+.sub{color:var(--mu);font-size:13px}
+button,input,select,textarea{font:inherit;color:var(--tx)}
+.btn{background:var(--ac);color:var(--acx);border:0;border-radius:6px;padding:9px 16px;font-weight:600;cursor:pointer}
+.btn.g{background:transparent;color:var(--tx);border:1px solid var(--ln)}
+.sm{padding:3px 9px;font-size:12px;margin-left:8px}
+.btn.d{background:transparent;color:var(--p4);border:1px solid var(--p4)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.st{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.k{background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:10px 12px}
+.k b{display:block;font-size:22px;font-weight:600}.k span{font-size:12px;color:var(--mu)}
+.k.pp{grid-column:1/-1}.k.pp .pt{display:block;margin-bottom:4px}.k.pp div{display:grid;grid-template-columns:1fr auto auto;gap:14px;padding:3px 0;align-items:baseline}.k.pp div b{display:inline;font-size:15px}
+.k.crit{border-left:4px solid var(--p4)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.bar input,.bar select,.f input,.f select,.f textarea{background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:8px 10px;width:100%}
+.bar input{flex:2 1 200px;width:auto}.bar select{flex:1 1 130px;width:auto}
+.tw{background:var(--sf);border:1px solid var(--ln);border-radius:6px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:680px}
+th{text-align:left;font-size:12px;color:var(--mu);font-weight:500;padding:9px 12px;border-bottom:1px solid var(--ln)}
+td{padding:10px 12px;border-bottom:1px solid var(--ln);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--hl)}
+.num{color:var(--mu);font-variant-numeric:tabular-nums}
+.t{font-weight:500}.m{font-size:12.5px;color:var(--mu)}
+.pr{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.pr i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.pr.p1 i{background:var(--p1)}.pr.p2 i{background:var(--p2)}.pr.p3 i{background:var(--p3)}.pr.p4 i{background:var(--p4);box-shadow:0 0 0 3px color-mix(in srgb,var(--p4) 25%,transparent)}
+.es{border:1px solid var(--ln);background:var(--bg);border-radius:6px;padding:4px 6px;font-size:13px;cursor:pointer}
+.emp{padding:40px 16px;text-align:center;color:var(--mu)}
+.ov{position:fixed;inset:0;background:rgba(10,20,28,.55);display:none;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px;z-index:5}
+.ov.on{display:flex}
+.md{background:var(--sf);border:1px solid var(--ln);border-radius:8px;width:100%;max-width:640px;padding:20px}
+.md h2{margin:0 0 14px;font-size:19px}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.f label{display:block;font-size:13px;color:var(--mu)}.md.ro #sv,.md.ro #dl,.md.ro #hs,.md.ro #av{display:none}
+.md.ro :disabled{opacity:1;color:var(--tx);-webkit-text-fill-color:var(--tx);cursor:default}
+.md.rv .f>label:not(#rs_d):not(#rs_h):not(#rs_m),.md.rv #sv,.md.rv #dl,.md.rv #hs{display:none}
+.f label[hidden]{display:none}.f .fw{grid-column:1/-1}
+.f textarea{min-height:80px;resize:vertical}
+.ac{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}.ac .sp{flex:1}
+.hist{margin-top:18px;border-top:1px solid var(--ln);padding-top:12px}
+.hist h3{font-size:14px;margin:0 0 8px}
+.nt{border-left:3px solid var(--ln);padding:2px 0 2px 10px;margin-bottom:8px;font-size:14px;white-space:pre-wrap}
+.nr{display:flex;gap:8px;margin-top:8px}.nr input{flex:1;background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:8px 10px}
+.msg{font-size:12.5px;color:var(--mu);margin-top:10px}
+@media(max-width:560px){.f{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="brand"><div class="bi"><img src="data:image/svg+xml;base64,PHN2ZyB2ZXJzaW9uPSIxLjEiIGlkPSJMYXllcl8xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB4PSIwcHgiIHk9IjBweCINCgkgdmlld0JveD0iMCAwIDM2MCAxMDUiIHN0eWxlPSJlbmFibGUtYmFja2dyb3VuZDpuZXcgMCAwIDM2MCAxMDU7IiB4bWw6c3BhY2U9InByZXNlcnZlIj4NCjxzdHlsZSB0eXBlPSJ0ZXh0L2NzcyI+DQoJLnN0MHtmaWxsOnVybCgjU1ZHSURfMV8pO30NCgkuc3Qxe2ZpbGw6IzAzM0Q3Nzt9DQoJLnN0MntmaWxsOiMwNkFGRUE7fQ0KPC9zdHlsZT4NCjxnPg0KCTxnPg0KCQk8bGluZWFyR3JhZGllbnQgaWQ9IlNWR0lEXzFfIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgeDE9IjI3LjgxMDEiIHkxPSI5NS40NjE5IiB4Mj0iNzcuMDIwOSIgeTI9IjEwLjIyNjIiPg0KCQkJPHN0b3AgIG9mZnNldD0iMS4yMTIxMjBlLTAyIiBzdHlsZT0ic3RvcC1jb2xvcjojMDA1RUIwIi8+DQoJCQk8c3RvcCAgb2Zmc2V0PSIxIiBzdHlsZT0ic3RvcC1jb2xvcjojMDBBNEVCIi8+DQoJCTwvbGluZWFyR3JhZGllbnQ+DQoJCTxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik00MC4yLDUyLjlMNDAuMiw1Mi45bDAsMzkuM3Y4LjRjLTIuOC0wLjctNS41LTEuNi04LjEtMi44di05LjF2LTcuNmMwLDAsMCwwLDAsMFY3MC4yYzAsMCwwLDAsMCwwVjUyLjkNCgkJCWMwLDAsMCwwLDAsMGMwLTExLjEsOS4xLTIwLjIsMjAuMi0yMC4yczIwLjIsOS4xLDIwLjIsMjAuMnMtOS4xLDIwLjItMjAuMiwyMC4yYy0yLDAtMy45LTAuMy01LjctMC44di04LjcNCgkJCWMxLjcsMC45LDMuNywxLjQsNS43LDEuNGM2LjcsMCwxMi4yLTUuNSwxMi4yLTEyLjJjMC02LjctNS41LTEyLjItMTIuMi0xMi4yQzQ1LjcsNDAuNyw0MC4yLDQ2LjIsNDAuMiw1Mi45eiBNODcuMiwxOC4xDQoJCQlDNzcuOSw4LjgsNjUuNSwzLjYsNTIuNCwzLjZTMjYuOSw4LjgsMTcuNiwxOC4xQzguMywyNy40LDMuMiwzOS43LDMuMiw1Mi45YzAsOS43LDIuOCwxOS4xLDguMSwyN3YtMjcNCgkJCWMwLTIyLjcsMTguNS00MS4yLDQxLjItNDEuMnM0MS4yLDE4LjUsNDEuMiw0MS4yUzc1LjEsOTQsNTIuNCw5NGMtMS45LDAtMy44LTAuMS01LjctMC40djguMWMxLjksMC4yLDMuOCwwLjMsNS43LDAuMw0KCQkJYzEzLjEsMCwyNS41LTUuMSwzNC44LTE0LjRjOS4zLTkuMywxNC40LTIxLjcsMTQuNC0zNC44QzEwMS42LDM5LjcsOTYuNSwyNy40LDg3LjIsMTguMXogTTUyLjQsMjYuMmMxNC43LDAsMjYuNywxMiwyNi43LDI2LjcNCgkJCWMwLDE0LjctMTIsMjYuNy0yNi43LDI2LjdjLTIsMC0zLjktMC4yLTUuNy0wLjZ2OC4yYzEuOSwwLjMsMy44LDAuNSw1LjcsMC41YzE5LjEsMCwzNC43LTE1LjYsMzQuNy0zNC43DQoJCQljMC0xOS4xLTE1LjYtMzQuNy0zNC43LTM0LjdTMTcuNywzMy43LDE3LjcsNTIuOWMwLDAsMCwwLDAsMFY3NXYxMi44YzIuNSwyLjUsNS4yLDQuNiw4LjEsNi41Vjg0LjJWNTIuOWgwDQoJCQlDMjUuNywzOC4yLDM3LjcsMjYuMiw1Mi40LDI2LjJ6Ii8+DQoJCTxnPg0KCQkJPHBhdGggY2xhc3M9InN0MSIgZD0iTTExMi4yLDgzLjZoLTQuNlY1MC40YzAsMCwwLTAuMiwwLTAuMmMwLTUuMSwxLjktOS41LDUuNS0xMy4yYzMuNy0zLjcsOC4yLTUuNSwxMy4zLTUuNA0KCQkJCWM0LjksMC4xLDkuMSwyLDEyLjUsNS42YzMuNCwzLjYsNS4yLDcuOSw1LjIsMTIuOWMwLDUuMi0xLjksOS43LTUuNSwxMy40Yy0zLjcsMy43LTguMSw1LjUtMTMuMiw1LjNjLTUuMi0wLjItOS42LTIuMy0xMy4yLTYuMw0KCQkJCUwxMTIuMiw4My42eiBNMTI2LjUsMzYuMmMtMy45LTAuMi03LjIsMS4xLTEwLDQuMWMtMi43LDIuOS00LjEsNi4zLTQsMTAuMmMwLjEsMy43LDEuNCw2LjksNCw5LjZjMi42LDIuNyw1LjcsNCw5LjMsNA0KCQkJCWMzLjcsMCw2LjktMS4zLDkuNi00YzIuNy0yLjcsNC4xLTUuOSw0LjEtOS43YzAuMS0zLjctMS4yLTctMy43LTkuOEMxMzMuMiwzNy45LDEzMC4xLDM2LjQsMTI2LjUsMzYuMnoiLz4NCgkJCTxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik0xNTMuNCw2Ny45aC01VjMyLjRoNC40djVjMS0xLjksMi41LTMuNCw0LjQtNC40YzEuOC0wLjksMy42LTEuNCw1LjUtMS4zdjQuN2MtMi4yLDAuMS00LDAuNy01LjQsMS44DQoJCQkJYy0xLjQsMS4xLTIuMywyLjEtMi44LDIuOWMtMC44LDEuNC0xLjIsMy4yLTEuMiw1LjVWNjcuOXoiLz4NCgkJCTxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik0xNzEuMSwyOC4xaC00Ljd2LTUuOWg0LjdWMjguMXogTTE3MS4xLDY3LjloLTQuN1YzMi40aDQuN1Y2Ny45eiIvPg0KCQkJPHBhdGggY2xhc3M9InN0MSIgZD0iTTIxMi43LDU4LjVjLTMuNyw2LjktOS41LDEwLjMtMTcuMywxMC4yYy01LjItMC4xLTkuNi0xLjktMTMuMy01LjRjLTMuNy0zLjYtNS42LTcuOS01LjctMTMNCgkJCQljLTAuMS01LjIsMS43LTkuNSw1LjUtMTMuMmMzLjgtMy43LDguMy01LjYsMTMuNS01LjdjMy43LTAuMSw3LjIsMC45LDEwLjUsMi45YzMuMSwxLjksNS4zLDQuMyw2LjYsNy4ybDAuNywxLjZoLTUuNA0KCQkJCWMtMi43LTQuNS02LjctNi45LTEyLjItN2MtMy43LTAuMS02LjksMS4yLTkuOCw0Yy0zLjEsMi44LTQuNiw2LjItNC42LDEwYzAsMy45LDEuNCw3LjIsNC4yLDEwYzIuOCwyLjcsNi4yLDQuMSwxMCw0LjENCgkJCQljNS41LTAuMSw5LjctMi4zLDEyLjQtNi43aDUuNEwyMTIuNyw1OC41eiIvPg0KCQkJPHBhdGggY2xhc3M9InN0MSIgZD0iTTI0Ni42LDYzLjRjLTMuNywzLjctOC4xLDUuNS0xMy4yLDUuM2MtNC45LTAuMS05LjItMi0xMi42LTUuNmMtMy40LTMuNi01LjEtNy45LTUuMS0xMi45DQoJCQkJYzAtNS4yLDEuOS05LjcsNS41LTEzLjNjMy43LTMuNyw4LjEtNS41LDEzLjItNS40YzQuOSwwLjIsOS4yLDIuMSwxMi42LDUuN2MzLjQsMy42LDUuMiw3LjksNS4yLDEyLjkNCgkJCQlDMjUyLjIsNTUuMiwyNTAuNCw1OS43LDI0Ni42LDYzLjR6IE0yMzMuNSw2NGMzLjksMC4yLDcuMi0xLjEsMTAtNC4xYzIuOC0yLjksNC4xLTYuMyw0LjEtMTAuMmMtMC4xLTMuNy0xLjUtNi45LTQuMS05LjYNCgkJCQljLTIuNi0yLjctNS42LTQtOS4yLTRjLTMuOC0wLjEtNywxLjMtOS43LDRjLTIuNywyLjctNCw1LjktNC4xLDkuN2MtMC4xLDMuNywxLjEsNywzLjcsOS44QzIyNi43LDYyLjUsMjI5LjgsNjMuOSwyMzMuNSw2NHoiLz4NCgkJCTxwYXRoIGNsYXNzPSJzdDEiIGQ9Ik0yNjIsNTguNWMwLDEuMiwwLjcsMi40LDIsMy43YzEuMywxLjMsMi43LDEuOSw0LjIsMS45YzItMC4xLDMuNi0wLjYsNC43LTEuOGMxLjEtMS4xLDEuNi0yLjUsMS42LTQuMg0KCQkJCWMwLjEtMy4xLTEuNy01LjEtNS4yLTYuMmwtNC4yLTEuM2MtNC40LTEuNC02LjctNC40LTYuOS04LjljLTAuMS0yLjcsMC44LTUuMSwyLjctN2MyLTEuOSw0LjQtMyw3LjItMy4xDQoJCQkJYzIuNC0wLjEsNC43LDAuNyw2LjcsMi40YzIuMSwxLjcsMy4yLDMuNywzLjQsNi4ybDAuMSwxLjFoLTV2LTAuOGMwLTIuNS0yLjUtNC4yLTUuMi00LjJjLTIuNywwLjEtNC45LDIuMS01LDQuOQ0KCQkJCWMtMC4yLDIuNiwxLjQsNC40LDQuNiw1LjRsNC4xLDEuNGM0LjcsMS42LDcuMyw0LjgsNy42LDkuNWMwLjIsMy4yLTAuOSw2LTMuNCw4LjRjLTIuNSwyLjMtNS40LDMuNC04LjYsMy4yDQoJCQkJYy0zLTAuMi01LjUtMS40LTcuNS0zLjZjLTItMi4yLTMtNC44LTMtNy45aDQuOVY1OC41eiIvPg0KCQkJPHBhdGggY2xhc3M9InN0MSIgZD0iTTMyMCw1Ni4yYy0xLjMsMy44LTMuNiw2LjktNi43LDkuMWMtMy4yLDIuMi02LjcsMy40LTEwLjUsMy40Yy00LjksMC4xLTkuMi0xLjctMTIuOS01LjMNCgkJCQljLTMuNy0zLjctNS43LTgtNS43LTEzYy0wLjEtNS4zLDEuNy05LjksNS42LTEzLjdjMy45LTMuOSw4LjUtNS43LDEzLjgtNS40YzQuNywwLjMsOC45LDIuMiwxMi4zLDUuOWMzLjQsMy42LDUsNy41LDUsMTJ2Mi42DQoJCQkJSDI4OWMwLjQsMy42LDEuOSw2LjUsNC42LDguOWMyLjcsMi4zLDUuOCwzLjUsOS40LDMuNGM1LjYtMC4xLDkuNi0yLjcsMTItNy44SDMyMHogTTMxNi4yLDQ3LjRjLTAuNy0zLjMtMi4yLTYtNC43LTgNCgkJCQljLTIuNC0yLjEtNS40LTMuMS04LjgtMy4yYy0zLjQtMC4xLTYuNCwxLTksMy4xYy0yLjYsMi4xLTQuMSw0LjgtNC44LDguMkgzMTYuMnoiLz4NCgkJPC9nPg0KCTwvZz4NCgk8Zz4NCgkJPHBhdGggY2xhc3M9InN0MiIgZD0iTTExNi45LDgyLjJsMC4zLTAuNGMwLjYsMC42LDEuNiwxLDIuNywxYzEuNiwwLDIuNC0wLjcsMi40LTEuNmMwLTIuNS01LjEtMS01LjEtNGMwLTEuMiwwLjktMi4yLDIuOS0yLjINCgkJCWMwLjksMCwxLjksMC4zLDIuNSwwLjdsLTAuMiwwLjVjLTAuNy0wLjUtMS41LTAuNy0yLjMtMC43Yy0xLjYsMC0yLjMsMC43LTIuMywxLjZjMCwyLjUsNS4xLDEsNS4xLDRjMCwxLjItMC45LDIuMi0zLDIuMg0KCQkJQzExOC42LDgzLjMsMTE3LjUsODIuOSwxMTYuOSw4Mi4yeiIvPg0KCQk8cGF0aCBjbGFzcz0ic3QyIiBkPSJNMTI0LjEsNzkuMmMwLTIuNCwxLjgtNC4yLDQuMy00LjJjMi41LDAsNC4zLDEuOCw0LjMsNC4yYzAsMi40LTEuOCw0LjItNC4zLDQuMg0KCQkJQzEyNS45LDgzLjMsMTI0LjEsODEuNSwxMjQuMSw3OS4yeiBNMTMyLjEsNzkuMmMwLTIuMS0xLjYtMy42LTMuNy0zLjZjLTIuMSwwLTMuNywxLjUtMy43LDMuNmMwLDIuMSwxLjYsMy42LDMuNywzLjYNCgkJCUMxMzAuNSw4Mi44LDEzMi4xLDgxLjIsMTMyLjEsNzkuMnoiLz4NCgkJPHBhdGggY2xhc3M9InN0MiIgZD0iTTEzNCw3OS4yYzAtMi40LDEuOC00LjIsNC4zLTQuMmMxLjIsMCwyLjIsMC40LDIuOSwxLjFsLTAuNCwwLjRjLTAuNy0wLjctMS42LTEtMi41LTENCgkJCWMtMi4xLDAtMy43LDEuNi0zLjcsMy42YzAsMi4xLDEuNiwzLjYsMy43LDMuNmMxLDAsMS44LTAuMywyLjUtMWwwLjQsMC40Yy0wLjcsMC44LTEuOCwxLjItMi45LDEuMkMxMzUuOCw4My4zLDEzNCw4MS42LDEzNCw3OS4yDQoJCQl6Ii8+DQoJCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik0xNDMuMiw3NWgwLjZ2OC4yaC0wLjZWNzV6Ii8+DQoJCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik0xNTIuNCw4Mi43djAuNWgtNS43Vjc1aDUuNXYwLjVoLTQuOXYzLjNoNC40djAuNWgtNC40djMuNEgxNTIuNHoiLz4NCgkJPHBhdGggY2xhc3M9InN0MiIgZD0iTTE1NC42LDc1aDMuM2MyLjYsMCw0LjQsMS43LDQuNCw0LjFjMCwyLjQtMS44LDQuMS00LjQsNC4xaC0zLjNWNzV6IE0xNTcuOCw4Mi43YzIuMywwLDMuOC0xLjUsMy44LTMuNg0KCQkJYzAtMi4xLTEuNS0zLjYtMy44LTMuNmgtMi42djcuMkgxNTcuOHoiLz4NCgkJPHBhdGggY2xhc3M9InN0MiIgZD0iTTE2OS4zLDgxaC00LjhsLTEsMi4zaC0wLjZsMy44LTguMmgwLjZsMy44LDguMmgtMC42TDE2OS4zLDgxeiBNMTY5LDgwLjVsLTIuMi00LjhsLTIuMiw0LjhIMTY5eiIvPg0KCQk8cGF0aCBjbGFzcz0ic3QyIiBkPSJNMTcyLjUsNzVoMy4zYzIuNiwwLDQuNCwxLjcsNC40LDQuMWMwLDIuNC0xLjgsNC4xLTQuNCw0LjFoLTMuM1Y3NXogTTE3NS43LDgyLjdjMi4zLDAsMy44LTEuNSwzLjgtMy42DQoJCQljMC0yLjEtMS41LTMuNi0zLjgtMy42aC0yLjZ2Ny4ySDE3NS43eiIvPg0KCQk8cGF0aCBjbGFzcz0ic3QyIiBkPSJNMTkwLjMsODFoLTQuOGwtMSwyLjNoLTAuNmwzLjgtOC4yaDAuNmwzLjgsOC4yaC0wLjZMMTkwLjMsODF6IE0xOTAuMSw4MC41bC0yLjItNC44bC0yLjIsNC44SDE5MC4xeiIvPg0KCQk8cGF0aCBjbGFzcz0ic3QyIiBkPSJNMTk5LjMsNzkuMmgwLjZ2My4xYy0wLjcsMC43LTEuOCwxLjEtMi45LDEuMWMtMi41LDAtNC4zLTEuOC00LjMtNC4yYzAtMi40LDEuOC00LjIsNC4zLTQuMg0KCQkJYzEuMiwwLDIuMiwwLjQsMywxLjFsLTAuNCwwLjRjLTAuNy0wLjctMS42LTEtMi42LTFjLTIuMSwwLTMuNywxLjYtMy43LDMuNmMwLDIuMSwxLjYsMy42LDMuNywzLjZjMC45LDAsMS43LTAuMiwyLjMtMC44Vjc5LjJ6Ig0KCQkJLz4NCgkJPHBhdGggY2xhc3M9InN0MiIgZD0iTTIwOC4yLDgyLjd2MC41aC01LjdWNzVoNS41djAuNWgtNC45djMuM2g0LjR2MC41aC00LjR2My40SDIwOC4yeiIvPg0KCQk8cGF0aCBjbGFzcz0ic3QyIiBkPSJNMjE3LjEsNzV2OC4yaC0wLjVsLTUuNi03LjJ2Ny4yaC0wLjZWNzVoMC41bDUuNiw3LjJWNzVIMjE3LjF6Ii8+DQoJCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik0yMTkuMiw3OS4yYzAtMi40LDEuOC00LjIsNC4zLTQuMmMxLjIsMCwyLjIsMC40LDIuOSwxLjFsLTAuNCwwLjRjLTAuNy0wLjctMS42LTEtMi41LTENCgkJCWMtMi4xLDAtMy43LDEuNi0zLjcsMy42YzAsMi4xLDEuNiwzLjYsMy43LDMuNmMxLDAsMS44LTAuMywyLjUtMWwwLjQsMC40Yy0wLjcsMC44LTEuOCwxLjItMi45LDEuMg0KCQkJQzIyMS4xLDgzLjMsMjE5LjIsODEuNiwyMTkuMiw3OS4yeiIvPg0KCQk8cGF0aCBjbGFzcz0ic3QyIiBkPSJNMjI4LjUsNzVoMC42djguMmgtMC42Vjc1eiIvPg0KCQk8cGF0aCBjbGFzcz0ic3QyIiBkPSJNMjM3LDgxaC00LjhsLTEsMi4zaC0wLjZsMy44LTguMmgwLjZsMy44LDguMmgtMC42TDIzNyw4MXogTTIzNi44LDgwLjVsLTIuMi00LjhsLTIuMiw0LjhIMjM2Ljh6Ii8+DQoJCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik0yNDMuMyw3NWgzLjNjMi42LDAsNC40LDEuNyw0LjQsNC4xYzAsMi40LTEuOCw0LjEtNC40LDQuMWgtMy4zVjc1eiBNMjQ2LjUsODIuN2MyLjMsMCwzLjgtMS41LDMuOC0zLjYNCgkJCWMwLTIuMS0xLjUtMy42LTMuOC0zLjZoLTIuNnY3LjJIMjQ2LjV6Ii8+DQoJCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik0yNTguNyw4Mi43djAuNUgyNTNWNzVoNS41djAuNWgtNC45djMuM2g0LjR2MC41aC00LjR2My40SDI1OC43eiIvPg0KCQk8cGF0aCBjbGFzcz0ic3QyIiBkPSJNMjYzLjEsODIuMmwwLjMtMC40YzAuNiwwLjYsMS42LDEsMi43LDFjMS42LDAsMi40LTAuNywyLjQtMS42YzAtMi41LTUuMS0xLTUuMS00YzAtMS4yLDAuOS0yLjIsMi45LTIuMg0KCQkJYzAuOSwwLDEuOSwwLjMsMi41LDAuN2wtMC4yLDAuNWMtMC43LTAuNS0xLjUtMC43LTIuMy0wLjdjLTEuNiwwLTIuMywwLjctMi4zLDEuNmMwLDIuNSw1LjEsMSw1LjEsNGMwLDEuMi0wLjksMi4yLTMsMi4yDQoJCQlDMjY0LjksODMuMywyNjMuNyw4Mi45LDI2My4xLDgyLjJ6Ii8+DQoJCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik0yNzYuOCw4Mi43djAuNWgtNS43Vjc1aDUuNXYwLjVoLTQuOXYzLjNoNC40djAuNWgtNC40djMuNEgyNzYuOHoiLz4NCgkJPHBhdGggY2xhc3M9InN0MiIgZD0iTTI4NC44LDc5LjJoMC42djMuMWMtMC43LDAuNy0xLjgsMS4xLTIuOSwxLjFjLTIuNSwwLTQuMy0xLjgtNC4zLTQuMmMwLTIuNCwxLjgtNC4yLDQuMy00LjINCgkJCWMxLjIsMCwyLjIsMC40LDMsMS4xbC0wLjQsMC40Yy0wLjctMC43LTEuNi0xLTIuNi0xYy0yLjEsMC0zLjcsMS42LTMuNywzLjZjMCwyLjEsMS42LDMuNiwzLjcsMy42YzAuOSwwLDEuNy0wLjIsMi4zLTAuOFY3OS4yeiINCgkJCS8+DQoJCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik0yODgsNzkuOFY3NWgwLjZ2NC43YzAsMi4xLDEsMywyLjcsM3MyLjctMSwyLjctM1Y3NWgwLjZ2NC43YzAsMi40LTEuMywzLjYtMy4zLDMuNg0KCQkJQzI4OS4yLDgzLjMsMjg4LDgyLjEsMjg4LDc5Ljh6Ii8+DQoJCTxwYXRoIGNsYXNzPSJzdDIiIGQ9Ik0zMDMuMSw4My4zbC0yLTIuOGMtMC4zLDAtMC41LDAuMS0wLjgsMC4xSDI5OHYyLjdoLTAuNlY3NWgzYzIuMSwwLDMuMywxLDMuMywyLjhjMCwxLjMtMC43LDIuMi0xLjksMi42DQoJCQlsMi4xLDIuOUgzMDMuMXogTTMwMC4zLDgwLjFjMS44LDAsMi43LTAuOCwyLjctMi4yYzAtMS40LTAuOS0yLjItMi43LTIuMkgyOTh2NC41SDMwMC4zeiIvPg0KCQk8cGF0aCBjbGFzcz0ic3QyIiBkPSJNMzA1LjEsNzkuMmMwLTIuNCwxLjgtNC4yLDQuMy00LjJjMi41LDAsNC4zLDEuOCw0LjMsNC4yYzAsMi40LTEuOCw0LjItNC4zLDQuMg0KCQkJQzMwNi45LDgzLjMsMzA1LjEsODEuNSwzMDUuMSw3OS4yeiBNMzEzLDc5LjJjMC0yLjEtMS42LTMuNi0zLjctMy42Yy0yLjEsMC0zLjcsMS41LTMuNywzLjZjMCwyLjEsMS42LDMuNiwzLjcsMy42DQoJCQlDMzExLjUsODIuOCwzMTMsODEuMiwzMTMsNzkuMnoiLz4NCgkJPHBhdGggY2xhc3M9InN0MiIgZD0iTTMxNC45LDgyLjJsMC4zLTAuNGMwLjYsMC42LDEuNiwxLDIuNywxYzEuNiwwLDIuNC0wLjcsMi40LTEuNmMwLTIuNS01LjEtMS01LjEtNGMwLTEuMiwwLjktMi4yLDIuOS0yLjINCgkJCWMwLjksMCwxLjksMC4zLDIuNSwwLjdsLTAuMiwwLjVjLTAuNy0wLjUtMS41LTAuNy0yLjMtMC43Yy0xLjYsMC0yLjMsMC43LTIuMywxLjZjMCwyLjUsNS4xLDEsNS4xLDRjMCwxLjItMC45LDIuMi0zLDIuMg0KCQkJQzMxNi43LDgzLjMsMzE1LjUsODIuOSwzMTQuOSw4Mi4yeiIvPg0KCTwvZz4NCjwvZz4NCjwvc3ZnPg0K" alt="Pricose, sociedad agencia de seguros" width="151" height="44"></div></div>
+<div class="w">
+<header>
+ <div><h1>Tickets de TI</h1><div class="sub" id="mode">Conectando…</div></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn g" id="ex" hidden>Exportar a Excel</button><button class="btn" id="new">Nuevo ticket</button></div>
+</header>
+<div class="st" id="stats"></div>
+<div class="bar">
+ <input id="q" type="search" placeholder="Buscar por título, solicitante o número" aria-label="Buscar">
+ <select id="fe" aria-label="Estado"></select>
+ <select id="fp" aria-label="Prioridad"></select>
+ <select id="fc" aria-label="Categoría"></select>
+ <select id="fa" aria-label="Atendido por"></select>
+</div>
+<div class="msg" id="exm" role="status"></div>
+<div class="tw"><table><thead><tr><th>#</th><th>Ticket</th><th>Prioridad</th><th>Estado</th><th>Atendido por</th><th>Tiempo de resolución</th></tr></thead><tbody id="rows"></tbody></table><div class="emp" id="emp" hidden></div></div>
+</div>
+
+<div class="ov" id="ov"><div class="md" id="md" role="dialog" aria-modal="true">
+ <h2 id="mt">Nuevo ticket</h2>
+ <div class="f">
+  <label class="fw">Título<input id="f_ti" maxlength="120"></label>
+  
+  <label>Departamento<select id="f_de"></select></label>
+  <label>Solicitante<input id="f_so" maxlength="80" autocomplete="off"></label><datalist id="ag_l"></datalist><datalist id="as_l"></datalist><datalist id="co_l"></datalist>
+  <label>Categoría<select id="f_ca"></select></label>
+  <label>Prioridad<select id="f_pr"></select></label>
+  <label>Estado<select id="f_es"></select></label>
+  <label>Atendido por<select id="f_as"></select></label>
+  <label class="fw">Descripción<textarea id="f_dc"></textarea></label>
+  <label class="fw" id="rs_d" hidden>Cómo se resolvió el inconveniente<textarea id="f_sol" maxlength="500" placeholder="Describe brevemente la solución aplicada"></textarea></label>
+  <label id="rs_h" hidden>Horas<input id="f_hr" type="number" min="0" max="999" step="1"></label>
+  <label id="rs_m" hidden>Minutos<input id="f_mi" type="number" min="0" max="59" step="1"></label>
+ </div>
+ <div class="msg" id="err" style="color:var(--p4)"></div>
+ <div class="ac"><button class="btn" id="sv">Guardar ticket</button><button class="btn g" id="av" hidden></button><button class="btn g" id="cx">Cancelar</button><span class="sp"></span><button class="btn d" id="dl" hidden>Eliminar</button></div>
+ <div class="hist" id="hs" hidden><h3>Seguimiento</h3><div id="nl"></div>
+  <div class="nr"><input id="nn" placeholder="Agregar nota de seguimiento" maxlength="300"><button class="btn g" id="na">Agregar nota</button></div></div>
+</div></div>
+
+<script>
+const ES=["Abierto","En progreso","Resuelto"],PR=["Baja","Media","Alta","Crítica"],
+CA=["Instalación y configuración de software","Hardware","Red","Accesos y cuentas","Correo","Impresoras","Otro"];
+let T=[],cur=null,store=null,local=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const opts=(a,all)=>(all?`<option value="">${all}</option>`:"")+a.map(x=>`<option>${x}</option>`).join("");
+$("fe").innerHTML=opts(ES,"Todos los estados");$("fp").innerHTML=opts(PR,"Todas las prioridades");$("fc").innerHTML=opts(CA,"Todas las categorías");
+const AS=["soporte","soporte01","asist.soporte"];const req=a=>'<option value="" disabled>Seleccione una opción</option>'+opts(a);$("f_as").innerHTML=req(AS);$("fa").innerHTML=opts(AS,"Atendido por: todos");
+const AG=["Acuña García Darlen","Agüero León Mario","Agüero Quiros Azarael","Agüero Ramírez José Pablo","Aguilar Calvo Angélica","Aguilar Montoya José Joaquín","Aguilar Vega Guillermo","Alfaro Araya Rubén","Alvarado Delgado Mónica","Alvarado Ruiz Ana Lucrecia","Alvarado Segura Luis","Amador Coto Eduardo","Arauz Sánchez Eduardo","Arauz Vargas Gerardo","Araya Monge Juan Rafael","Arias López Gilberth","Badilla Fonseca Yoselyn","Bonilla Benavides Luis Carlos","Borge Muñoz Carlos","Briceño López Marcela","Cameron Mitchell Roy","Campos Ariza Ronald","Cañas Cañas Federico","Cano Vargas Kenneth","Carmiol Umaña Freddy","Carmona Sandí Oscar","Carrillo Tabash Miguel","Castillo Elizondo Gilberto","Castro Sánchez Oscar","Cerdas Garro Abelardo","Chacón Barquero Ronald","Chacón Solís Marco Antonio","Cisneros Monge Analive","Cisneros Monge Leonardo","Contreras Ibarra Daniela","Contreras Montes de Oca Randall","Cruz Chinchilla Grettel","Daniel Gómez Díaz","Díaz Chacón Mariela","Díaz Morales Cecilia","Echeverría Olaso Guillermo","Fernández Lizano Federico","Fernández Rivas Rocío","Fonseca Maroto Sandra","George Herman Zoila","Godínez Montiel Gener","Gómez Colomer Francisco","Gómez García Sonia","Gómez Salgado Randall","González Brenes Roger","González Vergara Edward","Herrera Esquivel Olman","Herrera Rojas Olman","Incera Villalobos Michelle","Incera Villalta Gerardo","Jiménez Bastos María Elieth","Jiménez Castro Marvin","Jiménez Herra Alonso","Jimenez Herra Juan Pablo","Leiva Hernández Alejandra","López Gutiérrez Rosa Elena","López Mc Adam Rafael","López Sirias Bertha","López Vargas Gustavo","Madriz Araya Esteban","Madriz Umaña Norman","Mata Fonseca Carlos","Méndez Castro Juan Carlos","Monge Calderón Rolando","Monge Hernández Gerardo Andres","Montero Muñoz Ricardo","Montiel Hernández Juan Carlos","Mora Elizondo Erick","Mora López Paola","Mora Quirós Luis","Mora Rojas Dinia","Muñoz Rojas Johnny","Murillo Cabezas Ana Lorena","Ocampo Molina Adolfo","Ocampo Rodriguez Alejandro","Ortiz Cordero Maria Elena","Peralta Valverde Carlos Gustavo","Poveda Rivera María José","Quesada Cerdas Manuel","Redondo Segura José","Rivera Chaves Sandra","Rivera Romero Olga","Rojas Porras Marco Antonio","Rojas Vargas Nelson","Rucavado Matamoros Dilenia","Salas Argeñal Jorge Alberto","Salas Hernández José Antonio","Salom del Barco Edwin","Sanabria Quesada Karol Vanessa","Sancho Carmona Víctor","Sancho Cubero Monthia","Segura Aguilar Luis Ricardo","Solano Carballo Stephanny","Solano Villalta Flor","Solano Villalta Sonia","Solano Zúñiga Carlos","Soto Chinchilla Andrés","Soto Sánchez Tony","Soto Solano Rafael Eugenio","Valerio Pineda Esteban","Valerio Varela Filadelfo","Vargas Obando Marlon","Vargas Rivera Victor","Vargas Rodriguez Alonso","Vargas Ugalde Daniela","Vargas Ugalde Silvia","Vargas Vargas Claudio","Vargas Vargas Edwin","Vega Castillo Olman","Vega Laura","Vega Soto Sergio","Villalobos Miranda Nancy","Víquez Núñez Jorge","Wallace Alfaro Roosevelth","Wo Ching Arias Roque"];
+$("ag_l").innerHTML=AG.map(n=>`<option value="${esc(n)}">`).join("");
+const ASIS=["Abi Melendez Rubi Michelle","Abner Orlando Gonzalez Hernandez","Alan Fernando Díaz Méndez","Alberto Balma Fernandez","Alexander Araya Castillo","Alonso Vargas Rodriguez","Ana Hernández Hernandez","Analive Emilce Cisneros Monge","Angelica Aguilar Calvo","Ariella Molina Solis","Berta Pineda Cruz","Bryam Bejarano Rucavado","Carlos David Ortiz Cordero","César Martínez Guillen","Cindy Natalia Siles Solano","Coto Ruiz Ana Carolina","Daniel Gomez Diaz","David Castillo Arias","David Valverde Piedra","Diego Fonseca Monge","Diego Muñoz Gonzalez","Dinnia Maria Dormond Salas","Dyan Barrantes Arias","Edwin Vargas Vargas","Eliecer Ureña Quiros","Erick Mora Elizondo","Esteban Madriz Araya","Evelyn Araya Castillo","Evelyn Rivera Chaves","Fabiola Cordero Brenes","Gabriela Carmiol Rojas","Gerald Araya Caballero","Herrera Rojas Olman","Irene Alvarado Hernandez","Jennifer Cespedes Poveda","Jennifer Rubí Benavides","Jeremy Miguel Alvarez Brenes","Jesse Córdoba Quirós","Jessica Leitón Aguilar","Jilma Sirias Valdez","Jose Mendez Mendez","Joshua Piedra Gomez","Juan Carlos Calero Contreras","Juan Pablo Jimenez Herra","Julieta Carmona Marin","Keyla Arce Acuña","Keylin Rojas Salas","Kristel Sánchez Delgado","Laura Arroyave Arango","Laura Barrantes Jimenez","Laura Vega Soto","Lauren Flores Hernandez","Leidy Barquero Alvarado","Lisseth Bolaños Azofeifa","Lupita Cubero Alpizar","Magaly Gomez Chaves","Magdalena Fernandez Murillo","María del Carmen Collado Jalinas","Maria del Milagro Quiros Serrano","Maria Fernanda Rojas Flores","Maria Gabriela Cerdas Montero","María Gabriela Morales Arguedas","María Isabel Ruiz Araya","Maria Jose Barahona Rodriguez","María José Poveda Rivera","Mariana Jimenez Montoya","Mariana Wo Ching Ureña","Marianela Herra Castro","Marielos Leiva Hernandez","Marlon Camacho Mora","Marnie Pineda Jimenez","Melissa Fernández Rojas","Monica Pérez Madrigal","Obando Calderon Katherine","Oscar Carmona Sandí","Ricardo Montero Muñoz","Roberto Arauz Sanchez","Roxana Carmona Ramirez","Salas Castrillo Gerson Andrés","Sergio Mendez Solano","Silvia Elena Vargas Ugalde","Silvia Vargas Ugalde","Sonia Maria Castillo Elizondo","Valeria Aguilar Calvo","Victor Vargas Rivera","Wilma Torres Corea","Yency Gabriela Umaña Cubero","Yeremi Ramirez Leon","Yerika Fernandez Rojas","Yoselyn Badilla Fonseca"];
+$("as_l").innerHTML=ASIS.map(n=>`<option value="${esc(n)}">`).join("");
+const COL=["Alvarado Espinoza Mariana","Arias Howel Sheyla","Arroyo Corrales Bryan","Brenes Gutierrez Sergey","Calvo Fonseca Jorge","Candie Lopez Herrera","Carmen Mauren Coto Cordero","Carrillo Garcia David","Dayana Castillo Zapata","Elizondo Ramirez Jose","Esquivel Vargas Pilar","Fonseca Barrientos Ignacio","García Mora Cristopher","Gonzalez Fernandez Valeria","Huaman Morales Ricardo","Jean Carlos Solano Alvarez","Jeremy Arroyo Cascante","Jimenez Venegas Grisell","Karen Pérez Madrigal","Leal Alfaro Kenneth","Lizzie Elizondo Calvo","Madriz Marco","Maria Celeste Centeno","Maria Jose Jimenez Tenorio","Mesen Cristel","Michelle Rojas Gonzalez","Montero Corrales Jeaustin","Montero Jimenez Leonardo","Muñoz Mendez Kenneth","Natalia Ureña","Nathaly Rivera Araya","Navarro Viquez Sara","Nuñez Solano Yahaira","Oswaldo Sandi","Perez Sanchez Glenn","Quesada Garcia Karina","Quesada Zuñiga Evelyn","Richard Lopez Lopez","Rivera Brenes Raquel","Romero Campos Karina","Salazar Wihtford Cristopher","Sanchez Alvarado Dillan","Saray Zuñiga Sanchez","Serrano Cascante Jose","Tania Medina Perez","Ugalde Coronado Carlos","Ulloa Fernandez Marianela","Valeria Badilla Marín","Victor Fonseca Carrillo"];
+$("co_l").innerHTML=COL.map(n=>`<option value="${esc(n)}">`).join("");
+const LST={Agente:["ag_l",AG,"un agente"],Asistente:["as_l",ASIS,"un asistente"],Colaborador:["co_l",COL,"un colaborador"]};
+const showAg=()=>{const c=LST[$("f_de").value],s=$("f_so");c?s.setAttribute("list",c[0]):s.removeAttribute("list");s.placeholder=c?"Escribe para buscar y elige "+c[2]:""};$("f_de").addEventListener("change",()=>{showAg();const c=LST[$("f_de").value];if(c&&!c[1].includes($("f_so").value))$("f_so").value=""});$("f_de").innerHTML=req(["Agente","Asistente","Colaborador","Otro"]);$("f_ca").innerHTML=opts(CA);$("f_pr").innerHTML=opts(PR);$("f_es").innerHTML=opts(ES);
+const dur=t=>{if(!t.resuelto)return'<span class="m">—</span>';if(t.horas!=null){const mm=t.horas*60+t.minutos;return mm>2880?Math.round(mm/1440*10)/10+" d":t.horas+" h "+t.minutos+" min"}const h=(t.resuelto-t.creado)/36e5;return h<1?Math.max(1,Math.round(h*60))+" min":h<48?Math.round(h*10)/10+" h":Math.round(h/24*10)/10+" d"};
+const fd=ts=>new Date(ts).toLocaleDateString("es",{day:"numeric",month:"short",year:"numeric"});
+const open=t=>t.estado!=="Resuelto";
+const next=s=>ES[ES.indexOf(s)+1];
+let rsv=false;const showRs=on=>["rs_d","rs_h","rs_m"].forEach(i=>$(i).hidden=!on);
+const mins=t=>t.horas!=null?t.horas*60+t.minutos:(t.resuelto-t.creado)/6e4;
+const fmtM=am=>am>2880?Math.round(am/1440*10)/10+" d":Math.floor(am/60)+" h "+(am%60)+" min";
+const avgOf=a=>Math.round(a.reduce((s,t)=>s+mins(t),0)/a.length);
+const advance=id=>{const o=T.find(x=>x.id===id);if(!o||!next(o.estado))return;if(next(o.estado)==="Resuelto"){openM(o,true);return}const t={...o};setEstado(t,next(o.estado));save(t)};
+const norm=t=>({...t,categoria:t.categoria==="Software"?"Otro":t.categoria,estado:t.estado==="Cerrado"?"Resuelto":t.estado==="En espera"?"En progreso":t.estado});
+
+/* ---- almacenamiento: base compartida si existe; si no, local ---- */
+function lsLoad(){try{return JSON.parse(localStorage.getItem("ti_tickets")||"[]")}catch(e){return[]}}
+function lsSave(){try{localStorage.setItem("ti_tickets",JSON.stringify(T))}catch(e){}}
+async function save(t){
+ if(local){const i=T.findIndex(x=>x.id===t.id);i<0?T.push(t):T[i]=t;lsSave();render();return}
+ try{await store.doc("tickets/"+t.id).set(t)}catch(e){alert_("No se pudo guardar. Revisa tus permisos de escritura.")}
+}
+async function del(id){
+ if(local){T=T.filter(x=>x.id!==id);lsSave();render();return}
+ try{await store.doc("tickets/"+id).delete()}catch(e){alert_("No se pudo eliminar.")}
+}
+function alert_(m){$("err").textContent=m}
+(async()=>{
+ let db=null;
+ try{db=window.claude?await claude.use("db"):null}catch(e){}
+ if(db){store=db;$("mode").textContent="Datos compartidos con quienes abren esta página";
+  db.collection("tickets").onSnapshot(s=>{T=s.docs.map(d=>norm(d.data()));render()},()=>{});}
+ else{local=true;T=lsLoad().map(norm);$("mode").textContent="Datos guardados solo en este navegador";render()}
+})();
+render();
+
+/* ---- vista ---- */
+function filtered(){
+ const q=$("q").value.trim().toLowerCase(),e=$("fe").value,p=$("fp").value,c=$("fc").value,a=$("fa").value;
+ return T.filter(t=>(!e||t.estado===e)&&(!p||t.prioridad===p)&&(!c||t.categoria===c)&&(!a||t.asignado===a)&&
+  (!q||[t.titulo,t.solicitante,String(t.num),t.asignado,t.departamento].join(" ").toLowerCase().includes(q)))
+  .sort((a,b)=>(open(b)-open(a))||(PR.indexOf(b.prioridad)-PR.indexOf(a.prioridad))||(b.creado-a.creado));
+}
+function render(){
+ const op=T.filter(open),res=T.filter(t=>t.resuelto);
+ const fa=$("fa").value,rf=fa?res.filter(t=>t.asignado===fa):res;
+ const avgT=rf.length?fmtM(avgOf(rf)):"—";
+ $("stats").innerHTML=`<div class="k"><b>${op.length}</b><span>Tickets abiertos</span></div>
+ <div class="k crit"><b>${op.filter(t=>t.prioridad==="Crítica").length}</b><span>Críticos abiertos</span></div>
+ <div class="k"><b>${T.filter(t=>t.estado==="En progreso").length}</b><span>En progreso</span></div>
+ <div class="k"><b>${res.length}</b><span>Resueltos</span></div>
+ <div class="k"><b>${avgT}</b><span>Tiempo medio de resolución${fa?" ("+esc(fa)+")":""}</span></div>
+ <div class="k pp"><span class="pt">Tiempo medio por persona que atendió</span>${AS.map(p=>{const r=res.filter(t=>t.asignado===p);return `<div><span>${esc(p)}</span><b>${r.length?fmtM(avgOf(r)):"—"}</b><span>${r.length} resuelto${r.length===1?"":"s"}</span></div>`}).join("")}</div>`;
+ const L=filtered();
+ $("rows").innerHTML=L.map(t=>`<tr data-id="${esc(t.id)}"><td class="num">${esc(t.num)}</td><td class="t">${esc(t.titulo)}</td>
+ 
+ <td><span class="pr p${PR.indexOf(t.prioridad)+1}"><i></i>${esc(t.prioridad)}</span></td>
+ <td>${esc(t.estado)}${next(t.estado)?` <button class="btn g sm" data-adv="${esc(t.id)}" title="Pasar a ${next(t.estado)}">${next(t.estado)==="Resuelto"?"Resolver":"Iniciar"}</button>`:""}</td>
+ <td>${esc(t.asignado)||'<span class="m">Sin especificar</span>'}</td><td>${dur(t)}</td></tr>`).join("");
+ const em=$("emp");em.hidden=L.length>0;
+ em.textContent=T.length?"Ningún ticket coincide con los filtros.":"Aún no hay tickets. Usa «Nuevo ticket» para registrar el primero.";
+}
+["q","fe","fp","fc","fa"].forEach(i=>$(i).addEventListener("input",render));
+$("rows").addEventListener("click",e=>{
+ const b=e.target.closest("[data-adv]");if(b){advance(b.dataset.adv);return}
+ if(e.target.closest("select"))return;
+ const tr=e.target.closest("tr");if(tr)openM(T.find(t=>t.id===tr.dataset.id));
+});
+$("rows").addEventListener("change",e=>{
+ const id=e.target.dataset.es;if(!id)return;
+ const t={...T.find(x=>x.id===id)};setEstado(t,e.target.value);save(t);
+});
+function setEstado(t,v){
+ if(t.estado!==v){t.notas=[...(t.notas||[]),{ts:Date.now(),txt:`Estado: ${t.estado||"—"} → ${v}`}]}
+ t.estado=v;t.resuelto=(v==="Resuelto")?(t.resuelto||Date.now()):null;
+}
+
+/* ---- exportar ---- */
+let DL=null;
+(async()=>{try{DL=window.claude?await claude.use("downloads"):null}catch(e){}if(DL)$("ex").hidden=false})();
+const fdt=ts=>{if(!ts)return"";const d=new Date(ts),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())};
+$("ex").onclick=async()=>{
+ const em=$("exm");em.textContent="";
+ const L=filtered().sort((a,b)=>a.num-b.num);
+ if(!L.length){em.textContent="No hay tickets para exportar con los filtros actuales.";return}
+ if(typeof XLSX==="undefined"){em.textContent="No se pudo cargar el generador de Excel. Recarga la página e inténtalo de nuevo.";return}
+ const rows=[["N.º","Ticket","Departamento","Solicitante","Categoría","Prioridad","Estado","Atendido por","Descripción","Cómo se resolvió","Horas","Minutos","Fecha de creación","Fecha de resolución"]].concat(L.map(t=>[t.num,t.titulo||"",t.departamento||"",t.solicitante||"",t.categoria||"",t.prioridad||"",t.estado||"",t.asignado||"",t.descripcion||"",t.solucion||"",t.horas!=null?t.horas:"",t.minutos!=null?t.minutos:"",fdt(t.creado),fdt(t.resuelto)]));
+ const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[6,32,14,28,26,10,12,14,40,40,7,8,17,17].map(w=>({wch:w}));
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Tickets");
+ const buf=XLSX.write(wb,{bookType:"xlsx",type:"array"});
+ try{await DL.save({filename:"tickets-ti-"+fdt(Date.now()).slice(0,10)+".xlsx",data:buf});em.textContent="Se exportaron "+L.length+" ticket"+(L.length===1?"":"s")+"."}
+ catch(e){if(!e||e.code!=="declined")em.textContent="No se pudo guardar el archivo ("+((e&&e.code)||"error")+")."}
+};
+
+/* ---- formulario ---- */
+const F={ti:"titulo",so:"solicitante",de:"departamento",ca:"categoria",pr:"prioridad",es:"estado",as:"asignado",dc:"descripcion"};
+function openM(t,r){
+ cur=t||null;$("err").textContent="";
+ $("mt").textContent=t?`Ticket ${t.num}`:"Nuevo ticket";
+ for(const k in F)$("f_"+k).value=t?(t[F[k]]||""):(k==="ca"?CA[0]:k==="pr"?"Media":k==="es"?"Abierto":"");
+ $("dl").hidden=!t;$("dl").textContent="Eliminar";$("hs").hidden=!t;
+ showAg();$("f_es").innerHTML=opts(t?ES:ES.slice(0,2));$("f_es").value=t?t.estado:"Abierto";$("f_es").disabled=!!t;
+ rsv=!!r&&!!t&&t.estado==="En progreso";const done=!!t&&t.estado==="Resuelto";
+ showRs(rsv||done);$("md").classList.toggle("rv",rsv);$("md").classList.toggle("ro",done);document.querySelectorAll("#md .f input,#md .f select,#md .f textarea").forEach(e=>e.disabled=done);$("f_es").disabled=!!t;$("cx").textContent=done?"Cerrar":"Cancelar";if(rsv)$("mt").textContent="Resolver ticket "+t.num;["f_sol","f_hr","f_mi"].forEach(i=>$(i).disabled=done);
+ $("f_sol").value=t&&t.solucion||"";$("f_hr").value=t&&t.horas!=null?t.horas:(done?"":0);$("f_mi").value=t&&t.minutos!=null?t.minutos:(done?"":0);
+ const nx=t&&next(t.estado);$("av").hidden=!nx;if(nx)$("av").textContent=nx==="Resuelto"?(rsv?"Confirmar resolución":"Pasar a Resuelto"):"Pasar a En progreso";
+ if(t)notes();
+ $("ov").classList.add("on");$("f_ti").focus();
+}
+function notes(){
+ const n=(cur.notas||[]).slice().reverse();
+ $("nl").innerHTML=n.length?n.map(x=>`<div class="nt"><span class="m">${new Date(x.ts).toLocaleString("es")}</span><br>${esc(x.txt)}</div>`).join(""):'<div class="m">Sin notas todavía.</div>';
+}
+const close=()=>$("ov").classList.remove("on");
+$("new").onclick=()=>openM(null);$("cx").onclick=close;
+$("ov").addEventListener("mousedown",e=>{if(e.target===$("ov"))close()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
+const doSave=async adv=>{
+ if(adv&&cur&&next(cur.estado)==="Resuelto"&&!rsv){rsv=true;showRs(true);$("md").classList.add("rv");$("mt").textContent="Resolver ticket "+cur.num;$("av").textContent="Confirmar resolución";$("f_sol").focus();return}
+ const v={};for(const k in F)v[F[k]]=$("f_"+k).value.trim();
+ if(!v.titulo||!v.solicitante){$("err").textContent="Escribe el título y el solicitante.";return}
+ if(!v.departamento||!v.asignado){$("err").textContent="Elige el departamento y quién atiende el ticket.";return}
+ const c=LST[v.departamento];if(c&&!c[1].includes(v.solicitante)){$("err").textContent="Elige "+c[2]+" de la lista como solicitante.";return}
+ const sol=$("f_sol").value.trim(),h=Number($("f_hr").value),m=Number($("f_mi").value);
+ if(adv&&rsv){
+  if(!sol){$("err").textContent="Describe cómo se resolvió el inconveniente.";return}
+  if(!Number.isInteger(h)||!Number.isInteger(m)||h<0||m<0||m>59||h*60+m===0){$("err").textContent="Indica el tiempo que tomó, en horas y minutos (minutos de 0 a 59).";return}}
+ let t;
+ if(cur){t={...cur,...v};setEstado(t,adv?next(cur.estado):cur.estado);if(adv&&rsv){t.solucion=sol;t.horas=h;t.minutos=m}}
+ else{const num=T.reduce((m,x)=>Math.max(m,x.num||0),0)+1;
+  t={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),num,creado:Date.now(),...v,notas:[],resuelto:null};
+  if(t.estado==="Resuelto")t.resuelto=Date.now();}
+ await save(t);close();
+};
+$("sv").onclick=()=>doSave(false);$("av").onclick=()=>doSave(true);
+$("na").onclick=async()=>{
+ const x=$("nn").value.trim();if(!x||!cur)return;
+ cur={...cur,notas:[...(cur.notas||[]),{ts:Date.now(),txt:x}]};$("nn").value="";
+ notes();await save(cur);
+};
+$("dl").onclick=async()=>{
+ if($("dl").textContent==="Eliminar"){$("dl").textContent="Confirmar eliminación";return}
+ await del(cur.id);close();
+};
+</script>
+</body>
+</html>
