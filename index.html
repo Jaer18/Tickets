@@ -5,6 +5,7 @@
 <title>Registro de tickets de TI</title>
 <meta name="claude:search" content="Aplicación para registrar y dar seguimiento a los tickets de soporte que atiende el departamento de TI. Permite crear tickets, filtrar por estado, prioridad y categoría, asignar responsables y llevar notas de seguimiento. Similar a una mesa de ayuda o helpdesk sencillo.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
@@ -72,7 +73,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--hl)}
 <div class="w">
 <header>
  <div><h1>Tickets de TI</h1><div class="sub" id="mode">Conectando…</div></div>
- <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn g" id="ex" hidden>Exportar a Excel</button><button class="btn" id="new">Nuevo ticket</button></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn g" id="so" hidden>Cerrar sesión</button><button class="btn g" id="ex" hidden>Exportar a Excel</button><button class="btn" id="new">Nuevo ticket</button></div>
 </header>
 <div class="st" id="stats"></div>
 <div class="bar">
@@ -85,6 +86,12 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--hl)}
 <div class="msg" id="exm" role="status"></div>
 <div class="tw"><table><thead><tr><th>#</th><th>Ticket</th><th>Prioridad</th><th>Estado</th><th>Atendido por</th><th>Tiempo de resolución</th></tr></thead><tbody id="rows"></tbody></table><div class="emp" id="emp" hidden></div></div>
 </div>
+
+<div class="ov" id="lg"><div class="md" style="max-width:380px"><h2>Iniciar sesión</h2>
+ <div class="f"><label class="fw">Correo<input id="lg_e" type="email" autocomplete="username"></label>
+ <label class="fw">Contraseña<input id="lg_p" type="password" autocomplete="current-password"></label></div>
+ <div class="msg" id="lg_err" style="color:var(--p4)"></div>
+ <div class="ac"><button class="btn" id="lg_b">Entrar</button></div></div></div>
 
 <div class="ov" id="ov"><div class="md" id="md" role="dialog" aria-modal="true">
  <h2 id="mt">Nuevo ticket</h2>
@@ -139,22 +146,48 @@ const norm=t=>({...t,categoria:t.categoria==="Software"?"Otro":t.categoria,estad
 /* ---- almacenamiento: base compartida si existe; si no, local ---- */
 function lsLoad(){try{return JSON.parse(localStorage.getItem("ti_tickets")||"[]")}catch(e){return[]}}
 function lsSave(){try{localStorage.setItem("ti_tickets",JSON.stringify(T))}catch(e){}}
+const SUPABASE_URL="PEGA_AQUI_LA_URL_DEL_PROYECTO",SUPABASE_KEY="PEGA_AQUI_LA_CLAVE_ANON";
+let sb=null;try{sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}catch(e){}
+const rowT=r=>norm({...r.data,num:r.num});
+function alert_(m){$("err").textContent=m;$("exm").textContent=m}
+async function loadAll(){
+ const {data,error}=await sb.from("tickets").select("id,num,data").order("num");
+ if(error){$("mode").textContent="Error al leer los tickets: "+error.message;return}
+ T=data.map(rowT);render();
+}
 async function save(t){
- if(local){const i=T.findIndex(x=>x.id===t.id);i<0?T.push(t):T[i]=t;lsSave();render();return}
- try{await store.doc("tickets/"+t.id).set(t)}catch(e){alert_("No se pudo guardar. Revisa tus permisos de escritura.")}
+ try{
+  const nuevo=!T.some(x=>x.id===t.id);
+  const {error}=nuevo?await sb.from("tickets").insert({id:t.id,data:t}):await sb.from("tickets").update({data:t}).eq("id",t.id);
+  if(error)throw error;
+  await loadAll();
+ }catch(e){alert_("No se pudo guardar: "+(e.message||e))}
 }
 async function del(id){
- if(local){T=T.filter(x=>x.id!==id);lsSave();render();return}
- try{await store.doc("tickets/"+id).delete()}catch(e){alert_("No se pudo eliminar.")}
+ try{const {error}=await sb.from("tickets").delete().eq("id",id);if(error)throw error;await loadAll()}
+ catch(e){alert_("No se pudo eliminar: "+(e.message||e))}
 }
-function alert_(m){$("err").textContent=m}
-(async()=>{
- let db=null;
- try{db=window.claude?await claude.use("db"):null}catch(e){}
- if(db){store=db;$("mode").textContent="Datos compartidos con quienes abren esta página";
-  db.collection("tickets").onSnapshot(s=>{T=s.docs.map(d=>norm(d.data()));render()},()=>{});}
- else{local=true;T=lsLoad().map(norm);$("mode").textContent="Datos guardados solo en este navegador";render()}
-})();
+function showLogin(m){$("lg").classList.add("on");$("lg_err").textContent=m||"";$("so").hidden=true}
+let ch=null;
+async function start(){
+ if(!sb||SUPABASE_URL.startsWith("PEGA")){$("mode").textContent="Falta configurar SUPABASE_URL y SUPABASE_KEY en el archivo.";return}
+ const {data:{session}}=await sb.auth.getSession();
+ if(!session){showLogin();return}
+ $("lg").classList.remove("on");$("so").hidden=false;
+ $("mode").textContent="Base de datos compartida. Sesión: "+session.user.email;
+ await loadAll();
+ if(!ch)ch=sb.channel("tickets-rt").on("postgres_changes",{event:"*",schema:"public",table:"tickets"},()=>loadAll()).subscribe();
+}
+$("lg_b").onclick=async()=>{
+ $("lg_err").textContent="";
+ const {error}=await sb.auth.signInWithPassword({email:$("lg_e").value.trim(),password:$("lg_p").value});
+ if(error){$("lg_err").textContent="Correo o contraseña incorrectos.";return}
+ $("lg_p").value="";start();
+};
+$("lg_p").addEventListener("keydown",e=>{if(e.key==="Enter")$("lg_b").click()});
+$("so").onclick=async()=>{await sb.auth.signOut();location.reload()};
+if(sb)sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")showLogin()});
+start();
 render();
 
 /* ---- vista ---- */
@@ -199,8 +232,7 @@ function setEstado(t,v){
 }
 
 /* ---- exportar ---- */
-let DL=null;
-(async()=>{try{DL=window.claude?await claude.use("downloads"):null}catch(e){}if(DL)$("ex").hidden=false})();
+$("ex").hidden=false;
 const fdt=ts=>{if(!ts)return"";const d=new Date(ts),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())};
 $("ex").onclick=async()=>{
  const em=$("exm");em.textContent="";
@@ -211,8 +243,10 @@ $("ex").onclick=async()=>{
  const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[6,32,14,28,26,10,12,14,40,40,7,8,17,17].map(w=>({wch:w}));
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Tickets");
  const buf=XLSX.write(wb,{bookType:"xlsx",type:"array"});
- try{await DL.save({filename:"tickets-ti-"+fdt(Date.now()).slice(0,10)+".xlsx",data:buf});em.textContent="Se exportaron "+L.length+" ticket"+(L.length===1?"":"s")+"."}
- catch(e){if(!e||e.code!=="declined")em.textContent="No se pudo guardar el archivo ("+((e&&e.code)||"error")+")."}
+ try{const bl=new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),a=document.createElement("a");
+  a.href=URL.createObjectURL(bl);a.download="tickets-ti-"+fdt(Date.now()).slice(0,10)+".xlsx";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);em.textContent="Se exportaron "+L.length+" ticket"+(L.length===1?"":"s")+"."}
+ catch(e){em.textContent="No se pudo generar el archivo."}
 };
 
 /* ---- formulario ---- */
