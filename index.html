@@ -146,7 +146,7 @@ const norm=t=>({...t,categoria:t.categoria==="Software"?"Otro":t.categoria,estad
 /* ---- almacenamiento: base compartida si existe; si no, local ---- */
 function lsLoad(){try{return JSON.parse(localStorage.getItem("ti_tickets")||"[]")}catch(e){return[]}}
 function lsSave(){try{localStorage.setItem("ti_tickets",JSON.stringify(T))}catch(e){}}
-const SUPABASE_URL="PEGA_AQUI_LA_URL_DEL_PROYECTO",SUPABASE_KEY="PEGA_AQUI_LA_CLAVE_ANON";
+const SUPABASE_URL="https://ipiktgxxhdfrupzlcnms.supabase.co",SUPABASE_KEY="sb_publishable_oGHuCEA5jAX3EhVnWvIymQ_gPoK0yhZ";
 let sb=null;try{sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}catch(e){}
 const rowT=r=>norm({...r.data,num:r.num});
 function alert_(m){$("err").textContent=m;$("exm").textContent=m}
