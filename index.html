@@ -174,7 +174,7 @@ async function start(){
  const {data:{session}}=await sb.auth.getSession();
  if(!session){showLogin();return}
  $("lg").classList.remove("on");$("so").hidden=false;
- $("mode").textContent="Base de datos compartida. Sesión: "+session.user.email;
+ $("mode").textContent="Sesión iniciada por "+session.user.email;
  await loadAll();
  if(!ch)ch=sb.channel("tickets-rt").on("postgres_changes",{event:"*",schema:"public",table:"tickets"},()=>loadAll()).subscribe();
 }

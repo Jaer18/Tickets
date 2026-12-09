@@ -7,6 +7,10 @@ create table if not exists public.tickets (
   created_at timestamptz not null default now()
 );
 
+-- Permisos de acceso a la tabla para usuarios con sesión iniciada
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.tickets to authenticated;
+
 -- Seguridad: solo usuarios con sesión iniciada pueden leer y escribir
 alter table public.tickets enable row level security;
 
