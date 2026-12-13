@@ -33,6 +33,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .k b{display:block;font-size:22px;font-weight:600}.k span{font-size:12px;color:var(--mu)}
 .k.pp{grid-column:1/-1}.k.pp .pt{display:block;margin-bottom:4px}.k.pp div{display:grid;grid-template-columns:1fr auto auto;gap:14px;padding:3px 0;align-items:baseline}.k.pp div b{display:inline;font-size:15px}
 .k.crit{border-left:4px solid var(--p4)}
+.rk{background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:12px;margin-bottom:16px}
+.rk_h{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.rk .pt{font-size:13px;color:var(--mu)}
+.rk_f{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rk_f select,.rk_f input{background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:6px 8px}
+.rk_f label{font-size:12px;color:var(--mu);display:flex;gap:6px;align-items:center}
+#rk{max-height:320px;overflow:auto}#rk table{min-width:520px}
+.rk tbody tr{cursor:default}.rk tbody tr:hover{background:transparent}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .bar input,.bar select,.f input,.f select,.f textarea{background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:8px 10px;width:100%}
 .bar input{flex:2 1 200px;width:auto}.bar select{flex:1 1 130px;width:auto}
@@ -76,13 +84,11 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--hl)}
  <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn g" id="so" hidden>Cerrar sesión</button><button class="btn g" id="ex" hidden>Exportar a Excel</button><button class="btn" id="new">Nuevo ticket</button></div>
 </header>
 <div class="st" id="stats"></div>
-<div class="bar">
- <input id="q" type="search" placeholder="Buscar por título, solicitante o número" aria-label="Buscar">
- <select id="fe" aria-label="Estado"></select>
- <select id="fp" aria-label="Prioridad"></select>
- <select id="fc" aria-label="Categoría"></select>
- <select id="fa" aria-label="Atendido por"></select>
-</div>
+<div class="rk"><div class="rk_h"><span class="pt">Solicitantes que más tickets piden</span>
+ <div class="rk_f"><select id="pd" aria-label="Periodo"><option value="">Todo el tiempo</option><option value="7">Últimos 7 días</option><option value="30">Últimos 30 días</option><option value="90">Últimos 90 días</option><option value="c">Personalizado</option></select>
+ <label>Desde <input type="date" id="d1"></label><label>Hasta <input type="date" id="d2"></label></div></div>
+ <div id="rk"></div></div>
+<div class="bar"><input id="q" type="search" inputmode="numeric" placeholder="Buscar por número de ticket" aria-label="Buscar por número de ticket"></div>
 <div class="msg" id="exm" role="status"></div>
 <div class="tw"><table><thead><tr><th>#</th><th>Ticket</th><th>Prioridad</th><th>Estado</th><th>Atendido por</th><th>Tiempo de resolución</th></tr></thead><tbody id="rows"></tbody></table><div class="emp" id="emp" hidden></div></div>
 </div>
@@ -104,7 +110,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--hl)}
   <label>Prioridad<select id="f_pr"></select></label>
   <label>Estado<select id="f_es"></select></label>
   <label>Atendido por<select id="f_as"></select></label>
-  <label class="fw">Descripción<textarea id="f_dc"></textarea></label>
+  <label class="fw">Descripción <span id="dc_h" class="m"></span><textarea id="f_dc"></textarea></label>
   <label class="fw" id="rs_d" hidden>Cómo se resolvió el inconveniente<textarea id="f_sol" maxlength="500" placeholder="Describe brevemente la solución aplicada"></textarea></label>
   <label id="rs_h" hidden>Horas<input id="f_hr" type="number" min="0" max="999" step="1"></label>
   <label id="rs_m" hidden>Minutos<input id="f_mi" type="number" min="0" max="59" step="1"></label>
@@ -116,14 +122,15 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--hl)}
 </div></div>
 
 <script>
+const NODESC=["Inconveniente Asesor INS","Inconveniente Cajero Virtual","Habilitar Usuario SIAS","Habilitar Usuario RT","Habilitar Usuario CRM","Habilitar Usuario VPN"];
 const ES=["Abierto","En progreso","Resuelto"],PR=["Baja","Media","Alta","Crítica"],
-CA=["Instalación y configuración de software","Hardware","Red","Accesos y cuentas","Correo","Impresoras","Otro"];
+CA=["Instalación y configuración de software","Hardware","Red","Accesos y cuentas","Correo","Impresoras",...NODESC,"Otro"];
 let T=[],cur=null,store=null,local=false;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const opts=(a,all)=>(all?`<option value="">${all}</option>`:"")+a.map(x=>`<option>${x}</option>`).join("");
-$("fe").innerHTML=opts(ES,"Todos los estados");$("fp").innerHTML=opts(PR,"Todas las prioridades");$("fc").innerHTML=opts(CA,"Todas las categorías");
-const AS=["soporte","soporte01","asist.soporte"];const req=a=>'<option value="" disabled>Seleccione una opción</option>'+opts(a);$("f_as").innerHTML=req(AS);$("fa").innerHTML=opts(AS,"Atendido por: todos");
+
+const AS=["soporte","soporte01","asist.soporte"];const req=a=>'<option value="" disabled>Seleccione una opción</option>'+opts(a);$("f_as").innerHTML=req(AS);const dcHint=()=>{$("dc_h").textContent=NODESC.includes($("f_ca").value)?"(opcional)":"(obligatoria)"};$("f_ca").addEventListener("change",dcHint);
 const AG=["Acuña García Darlen","Agüero León Mario","Agüero Quiros Azarael","Agüero Ramírez José Pablo","Aguilar Calvo Angélica","Aguilar Montoya José Joaquín","Aguilar Vega Guillermo","Alfaro Araya Rubén","Alvarado Delgado Mónica","Alvarado Ruiz Ana Lucrecia","Alvarado Segura Luis","Amador Coto Eduardo","Arauz Sánchez Eduardo","Arauz Vargas Gerardo","Araya Monge Juan Rafael","Arias López Gilberth","Badilla Fonseca Yoselyn","Bonilla Benavides Luis Carlos","Borge Muñoz Carlos","Briceño López Marcela","Cameron Mitchell Roy","Campos Ariza Ronald","Cañas Cañas Federico","Cano Vargas Kenneth","Carmiol Umaña Freddy","Carmona Sandí Oscar","Carrillo Tabash Miguel","Castillo Elizondo Gilberto","Castro Sánchez Oscar","Cerdas Garro Abelardo","Chacón Barquero Ronald","Chacón Solís Marco Antonio","Cisneros Monge Analive","Cisneros Monge Leonardo","Contreras Ibarra Daniela","Contreras Montes de Oca Randall","Cruz Chinchilla Grettel","Daniel Gómez Díaz","Díaz Chacón Mariela","Díaz Morales Cecilia","Echeverría Olaso Guillermo","Fernández Lizano Federico","Fernández Rivas Rocío","Fonseca Maroto Sandra","George Herman Zoila","Godínez Montiel Gener","Gómez Colomer Francisco","Gómez García Sonia","Gómez Salgado Randall","González Brenes Roger","González Vergara Edward","Herrera Esquivel Olman","Herrera Rojas Olman","Incera Villalobos Michelle","Incera Villalta Gerardo","Jiménez Bastos María Elieth","Jiménez Castro Marvin","Jiménez Herra Alonso","Jimenez Herra Juan Pablo","Leiva Hernández Alejandra","López Gutiérrez Rosa Elena","López Mc Adam Rafael","López Sirias Bertha","López Vargas Gustavo","Madriz Araya Esteban","Madriz Umaña Norman","Mata Fonseca Carlos","Méndez Castro Juan Carlos","Monge Calderón Rolando","Monge Hernández Gerardo Andres","Montero Muñoz Ricardo","Montiel Hernández Juan Carlos","Mora Elizondo Erick","Mora López Paola","Mora Quirós Luis","Mora Rojas Dinia","Muñoz Rojas Johnny","Murillo Cabezas Ana Lorena","Ocampo Molina Adolfo","Ocampo Rodriguez Alejandro","Ortiz Cordero Maria Elena","Peralta Valverde Carlos Gustavo","Poveda Rivera María José","Quesada Cerdas Manuel","Redondo Segura José","Rivera Chaves Sandra","Rivera Romero Olga","Rojas Porras Marco Antonio","Rojas Vargas Nelson","Rucavado Matamoros Dilenia","Salas Argeñal Jorge Alberto","Salas Hernández José Antonio","Salom del Barco Edwin","Sanabria Quesada Karol Vanessa","Sancho Carmona Víctor","Sancho Cubero Monthia","Segura Aguilar Luis Ricardo","Solano Carballo Stephanny","Solano Villalta Flor","Solano Villalta Sonia","Solano Zúñiga Carlos","Soto Chinchilla Andrés","Soto Sánchez Tony","Soto Solano Rafael Eugenio","Valerio Pineda Esteban","Valerio Varela Filadelfo","Vargas Obando Marlon","Vargas Rivera Victor","Vargas Rodriguez Alonso","Vargas Ugalde Daniela","Vargas Ugalde Silvia","Vargas Vargas Claudio","Vargas Vargas Edwin","Vega Castillo Olman","Vega Laura","Vega Soto Sergio","Villalobos Miranda Nancy","Víquez Núñez Jorge","Wallace Alfaro Roosevelth","Wo Ching Arias Roque"];
 $("ag_l").innerHTML=AG.map(n=>`<option value="${esc(n)}">`).join("");
 const ASIS=["Abi Melendez Rubi Michelle","Abner Orlando Gonzalez Hernandez","Alan Fernando Díaz Méndez","Alberto Balma Fernandez","Alexander Araya Castillo","Alonso Vargas Rodriguez","Ana Hernández Hernandez","Analive Emilce Cisneros Monge","Angelica Aguilar Calvo","Ariella Molina Solis","Berta Pineda Cruz","Bryam Bejarano Rucavado","Carlos David Ortiz Cordero","César Martínez Guillen","Cindy Natalia Siles Solano","Coto Ruiz Ana Carolina","Daniel Gomez Diaz","David Castillo Arias","David Valverde Piedra","Diego Fonseca Monge","Diego Muñoz Gonzalez","Dinnia Maria Dormond Salas","Dyan Barrantes Arias","Edwin Vargas Vargas","Eliecer Ureña Quiros","Erick Mora Elizondo","Esteban Madriz Araya","Evelyn Araya Castillo","Evelyn Rivera Chaves","Fabiola Cordero Brenes","Gabriela Carmiol Rojas","Gerald Araya Caballero","Herrera Rojas Olman","Irene Alvarado Hernandez","Jennifer Cespedes Poveda","Jennifer Rubí Benavides","Jeremy Miguel Alvarez Brenes","Jesse Córdoba Quirós","Jessica Leitón Aguilar","Jilma Sirias Valdez","Jose Mendez Mendez","Joshua Piedra Gomez","Juan Carlos Calero Contreras","Juan Pablo Jimenez Herra","Julieta Carmona Marin","Keyla Arce Acuña","Keylin Rojas Salas","Kristel Sánchez Delgado","Laura Arroyave Arango","Laura Barrantes Jimenez","Laura Vega Soto","Lauren Flores Hernandez","Leidy Barquero Alvarado","Lisseth Bolaños Azofeifa","Lupita Cubero Alpizar","Magaly Gomez Chaves","Magdalena Fernandez Murillo","María del Carmen Collado Jalinas","Maria del Milagro Quiros Serrano","Maria Fernanda Rojas Flores","Maria Gabriela Cerdas Montero","María Gabriela Morales Arguedas","María Isabel Ruiz Araya","Maria Jose Barahona Rodriguez","María José Poveda Rivera","Mariana Jimenez Montoya","Mariana Wo Ching Ureña","Marianela Herra Castro","Marielos Leiva Hernandez","Marlon Camacho Mora","Marnie Pineda Jimenez","Melissa Fernández Rojas","Monica Pérez Madrigal","Obando Calderon Katherine","Oscar Carmona Sandí","Ricardo Montero Muñoz","Roberto Arauz Sanchez","Roxana Carmona Ramirez","Salas Castrillo Gerson Andrés","Sergio Mendez Solano","Silvia Elena Vargas Ugalde","Silvia Vargas Ugalde","Sonia Maria Castillo Elizondo","Valeria Aguilar Calvo","Victor Vargas Rivera","Wilma Torres Corea","Yency Gabriela Umaña Cubero","Yeremi Ramirez Leon","Yerika Fernandez Rojas","Yoselyn Badilla Fonseca"];
@@ -192,20 +199,19 @@ render();
 
 /* ---- vista ---- */
 function filtered(){
- const q=$("q").value.trim().toLowerCase(),e=$("fe").value,p=$("fp").value,c=$("fc").value,a=$("fa").value;
- return T.filter(t=>(!e||t.estado===e)&&(!p||t.prioridad===p)&&(!c||t.categoria===c)&&(!a||t.asignado===a)&&
-  (!q||[t.titulo,t.solicitante,String(t.num),t.asignado,t.departamento].join(" ").toLowerCase().includes(q)))
+ const q=$("q").value.trim().replace(/^#/,"");
+ return T.filter(t=>!q||String(t.num)===q)
   .sort((a,b)=>(open(b)-open(a))||(PR.indexOf(b.prioridad)-PR.indexOf(a.prioridad))||(b.creado-a.creado));
 }
-function render(){
+function render(){renderRk();
  const op=T.filter(open),res=T.filter(t=>t.resuelto);
- const fa=$("fa").value,rf=fa?res.filter(t=>t.asignado===fa):res;
+ const rf=res;
  const avgT=rf.length?fmtM(avgOf(rf)):"—";
  $("stats").innerHTML=`<div class="k"><b>${op.length}</b><span>Tickets abiertos</span></div>
  <div class="k crit"><b>${op.filter(t=>t.prioridad==="Crítica").length}</b><span>Críticos abiertos</span></div>
  <div class="k"><b>${T.filter(t=>t.estado==="En progreso").length}</b><span>En progreso</span></div>
  <div class="k"><b>${res.length}</b><span>Resueltos</span></div>
- <div class="k"><b>${avgT}</b><span>Tiempo medio de resolución${fa?" ("+esc(fa)+")":""}</span></div>
+ <div class="k"><b>${avgT}</b><span>Tiempo medio de resolución</span></div>
  <div class="k pp"><span class="pt">Tiempo medio por persona que atendió</span>${AS.map(p=>{const r=res.filter(t=>t.asignado===p);return `<div><span>${esc(p)}</span><b>${r.length?fmtM(avgOf(r)):"—"}</b><span>${r.length} resuelto${r.length===1?"":"s"}</span></div>`}).join("")}</div>`;
  const L=filtered();
  $("rows").innerHTML=L.map(t=>`<tr data-id="${esc(t.id)}"><td class="num">${esc(t.num)}</td><td class="t">${esc(t.titulo)}</td>
@@ -216,7 +222,21 @@ function render(){
  const em=$("emp");em.hidden=L.length>0;
  em.textContent=T.length?"Ningún ticket coincide con los filtros.":"Aún no hay tickets. Usa «Nuevo ticket» para registrar el primero.";
 }
-["q","fe","fp","fc","fa"].forEach(i=>$(i).addEventListener("input",render));
+$("q").addEventListener("input",render);
+function renderRk(){
+ const f=$("d1").value,g=$("d2").value;
+ const a=f?new Date(f+"T00:00:00").getTime():0,b=g?new Date(g+"T23:59:59.999").getTime():Infinity;
+ const m={};
+ T.filter(t=>t.creado>=a&&t.creado<=b).forEach(t=>{const k=t.solicitante||"(sin solicitante)";const o=m[k]=m[k]||{n:0,dep:t.departamento,c:{}};o.n++;o.c[t.categoria]=(o.c[t.categoria]||0)+1});
+ const R=Object.entries(m).sort((x,y)=>y[1].n-x[1].n||x[0].localeCompare(y[0],"es"));
+ $("rk").innerHTML=R.length?`<table><thead><tr><th>#</th><th>Solicitante</th><th>Tickets</th><th>Categorías que más pide</th></tr></thead><tbody>${R.map(([k,v],i)=>{const cs=Object.entries(v.c).sort((x,y)=>y[1]-x[1]);return `<tr><td class="num">${i+1}</td><td>${esc(k)}<div class="m">${esc(v.dep||"")}</div></td><td><b>${v.n}</b></td><td>${cs.slice(0,3).map(([c,n])=>esc(c)+" ("+n+")").join(", ")}${cs.length>3?" y "+(cs.length-3)+" más":""}</td></tr>`}).join("")}</tbody></table>`:'<div class="emp">No hay tickets en el periodo seleccionado.</div>';
+}
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+$("pd").addEventListener("change",()=>{const v=$("pd").value;
+ if(v&&v!=="c"){const e=new Date(),s0=new Date();s0.setDate(e.getDate()-Number(v));$("d1").value=iso(s0);$("d2").value=iso(e)}
+ else if(!v){$("d1").value="";$("d2").value=""}
+ renderRk()});
+["d1","d2"].forEach(i=>$(i).addEventListener("change",()=>{$("pd").value="c";renderRk()}));
 $("rows").addEventListener("click",e=>{
  const b=e.target.closest("[data-adv]");if(b){advance(b.dataset.adv);return}
  if(e.target.closest("select"))return;
@@ -256,7 +276,7 @@ function openM(t,r){
  $("mt").textContent=t?`Ticket ${t.num}`:"Nuevo ticket";
  for(const k in F)$("f_"+k).value=t?(t[F[k]]||""):(k==="ca"?CA[0]:k==="pr"?"Media":k==="es"?"Abierto":"");
  $("dl").hidden=!t;$("dl").textContent="Eliminar";$("hs").hidden=!t;
- showAg();$("f_es").innerHTML=opts(t?ES:ES.slice(0,2));$("f_es").value=t?t.estado:"Abierto";$("f_es").disabled=!!t;
+ showAg();dcHint();$("f_es").innerHTML=opts(t?ES:ES.slice(0,2));$("f_es").value=t?t.estado:"Abierto";$("f_es").disabled=!!t;
  rsv=!!r&&!!t&&t.estado==="En progreso";const done=!!t&&t.estado==="Resuelto";
  showRs(rsv||done);$("md").classList.toggle("rv",rsv);$("md").classList.toggle("ro",done);document.querySelectorAll("#md .f input,#md .f select,#md .f textarea").forEach(e=>e.disabled=done);$("f_es").disabled=!!t;$("cx").textContent=done?"Cerrar":"Cancelar";if(rsv)$("mt").textContent="Resolver ticket "+t.num;["f_sol","f_hr","f_mi"].forEach(i=>$(i).disabled=done);
  $("f_sol").value=t&&t.solucion||"";$("f_hr").value=t&&t.horas!=null?t.horas:(done?"":0);$("f_mi").value=t&&t.minutos!=null?t.minutos:(done?"":0);
@@ -276,6 +296,7 @@ const doSave=async adv=>{
  if(adv&&cur&&next(cur.estado)==="Resuelto"&&!rsv){rsv=true;showRs(true);$("md").classList.add("rv");$("mt").textContent="Resolver ticket "+cur.num;$("av").textContent="Confirmar resolución";$("f_sol").focus();return}
  const v={};for(const k in F)v[F[k]]=$("f_"+k).value.trim();
  if(!v.titulo||!v.solicitante){$("err").textContent="Escribe el título y el solicitante.";return}
+ if(!(adv&&rsv)&&!NODESC.includes(v.categoria)&&!v.descripcion){$("err").textContent="Escribe la descripción del inconveniente.";return}
  if(!v.departamento||!v.asignado){$("err").textContent="Elige el departamento y quién atiende el ticket.";return}
  const c=LST[v.departamento];if(c&&!c[1].includes(v.solicitante)){$("err").textContent="Elige "+c[2]+" de la lista como solicitante.";return}
  const sol=$("f_sol").value.trim(),h=Number($("f_hr").value),m=Number($("f_mi").value);
