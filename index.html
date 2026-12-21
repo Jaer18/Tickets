@@ -43,6 +43,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .rk_f label{font-size:12px;color:var(--mu);display:flex;gap:6px;align-items:center}
 #rk.all{max-height:360px;overflow:auto}.rk table{min-width:0}
 .rkg{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-bottom:16px}.rkg .rk{margin-bottom:0}.rkb{margin-bottom:12px}.rk_t{display:flex;gap:6px;flex-wrap:wrap}
+.pgn{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--mu)}.pgn label{display:flex;gap:6px;align-items:center}.pgn select{background:var(--sf);border:1px solid var(--ln);border-radius:6px;padding:6px 8px}
 .lk{background:none;border:0;color:var(--ac);padding:8px 0 0;cursor:pointer;font:inherit}
 .rk tbody tr{cursor:default}.rk tbody tr:hover{background:transparent}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
@@ -99,6 +100,7 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--hl)}
 <div class="bar"><input id="q" type="search" inputmode="numeric" placeholder="Buscar por número de ticket" aria-label="Buscar por número de ticket"></div>
 <div class="msg" id="exm" role="status"></div>
 <div class="tw"><table><thead><tr><th>#</th><th>Ticket</th><th>Prioridad</th><th>Estado</th><th>Atendido por</th><th>Tiempo de resolución</th></tr></thead><tbody id="rows"></tbody></table><div class="emp" id="emp" hidden></div></div>
+<div class="pgn" id="pgn" hidden><label>Tickets por página <select id="ps"><option>5</option><option selected>10</option><option>20</option></select></label><span id="pi"></span><div class="rk_t"><button class="btn g sm" id="pp">Anterior</button><button class="btn g sm" id="pn">Siguiente</button></div></div>
 </div>
 
 <div class="ov" id="lg"><div class="md" style="max-width:380px"><h2>Iniciar sesión</h2>
@@ -146,7 +148,7 @@ const ES=["Abierto","En progreso","Resuelto"],PR=["Baja","Media","Alta","Crític
 CA=["Instalación y configuración de software","Hardware","Red","Accesos y cuentas","Correo","Impresoras",...NODESC,"Otro"];
 let T=[],cur=null,store=null,local=false;
 const $=id=>document.getElementById(id);
-let rkAll=false,rkD=null,hist=null;
+let rkAll=false,rkD=null,hist=null,pg=1,ps=10;
 const NS="(sin solicitante)";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const opts=(a,all)=>(all?`<option value="">${all}</option>`:"")+a.map(x=>`<option>${x}</option>`).join("");
@@ -179,8 +181,13 @@ let sb=null;try{sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY)}catch
 const rowT=r=>norm({...r.data,num:r.num});
 function alert_(m){$("err").textContent=m;$("exm").textContent=m}
 async function loadAll(){
- const {data,error}=await sb.from("tickets").select("id,num,data").order("num");
- if(error){$("mode").textContent="Error al leer los tickets: "+error.message;return}
+ /* Supabase entrega máx. 1000 filas por consulta: se pide por bloques hasta traerlos todos */
+ const data=[],N=1000;
+ for(let i=0;;i+=N){
+  const {data:p,error}=await sb.from("tickets").select("id,num,data").order("num").range(i,i+N-1);
+  if(error){$("mode").textContent="Error al leer los tickets: "+error.message;return}
+  data.push(...p);if(p.length<N)break;
+ }
  T=data.map(rowT);render();
 }
 async function save(t){
@@ -235,8 +242,11 @@ function render(){renderRk();
  <div class="k"><b>${res.length}</b><span>Resueltos</span></div>
  <div class="k"><b>${avgT}</b><span>Tiempo medio de resolución</span></div>
  <div class="k pp"><span class="pt">Tiempo medio por persona que atendió</span>${AS.map(p=>{const r=res.filter(t=>t.asignado===p);return `<div><span>${esc(p)}</span><b>${r.length?fmtM(avgOf(r)):"—"}</b><span>${r.length} resuelto${r.length===1?"":"s"}</span></div>`}).join("")}</div>`;
- const L=filtered();
- $("rows").innerHTML=L.map(t=>`<tr data-id="${esc(t.id)}"><td class="num">${esc(t.num)}</td><td class="t">${esc(t.titulo)}</td>
+const L=filtered(),tp=Math.max(1,Math.ceil(L.length/ps));if(pg>tp)pg=tp;
+ const P=L.slice((pg-1)*ps,pg*ps);
+ $("pgn").hidden=!L.length;$("pi").textContent=L.length?((pg-1)*ps+1)+"–"+Math.min(pg*ps,L.length)+" de "+L.length+" · Página "+pg+" de "+tp:"";
+ $("pp").disabled=pg<=1;$("pn").disabled=pg>=tp;
+ $("rows").innerHTML=P.map(t=>`<tr data-id="${esc(t.id)}"><td class="num">${esc(t.num)}</td><td class="t">${esc(t.titulo)}</td>
  
  <td><span class="pr p${PR.indexOf(t.prioridad)+1}"><i></i>${esc(t.prioridad)}</span></td>
  <td>${esc(t.estado)}${next(t.estado)?` <button class="btn g sm" data-adv="${esc(t.id)}" title="Pasar a ${next(t.estado)}">${next(t.estado)==="Resuelto"?"Resolver":"Iniciar"}</button>`:""}</td>
@@ -244,7 +254,9 @@ function render(){renderRk();
  const em=$("emp");em.hidden=L.length>0;
  em.textContent=T.length?"Ningún ticket coincide con los filtros.":"Aún no hay tickets. Usa «Nuevo ticket» para registrar el primero.";
 }
-$("q").addEventListener("input",render);
+$("q").addEventListener("input",()=>{pg=1;render()});
+$("ps").addEventListener("change",()=>{ps=Number($("ps").value);pg=1;render()});
+$("pp").onclick=()=>{pg--;render()};$("pn").onclick=()=>{pg++;render()};
 const perLbl=()=>{const f=$("d1").value,g=$("d2").value;return f||g?(f||"…")+" a "+(g||"…"):"Todo el tiempo"};
 function rkCalc(){
  const f=$("d1").value,g=$("d2").value;
