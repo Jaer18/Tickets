@@ -146,6 +146,8 @@ const ES=["Abierto","En progreso","Resuelto"],PR=["Baja","Media","Alta","Crític
 CA=["Instalación y configuración de software","Hardware","Red","Accesos y cuentas","Correo","Impresoras",...NODESC,"Otro"];
 let T=[],cur=null,store=null,local=false;
 const $=id=>document.getElementById(id);
+let rkAll=false,rkD=null,hist=null;
+const NS="(sin solicitante)";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const opts=(a,all)=>(all?`<option value="">${all}</option>`:"")+a.map(x=>`<option>${x}</option>`).join("");
 
@@ -243,8 +245,6 @@ function render(){renderRk();
  em.textContent=T.length?"Ningún ticket coincide con los filtros.":"Aún no hay tickets. Usa «Nuevo ticket» para registrar el primero.";
 }
 $("q").addEventListener("input",render);
-let rkAll=false,rkD=null,hist=null;
-const NS="(sin solicitante)";
 const perLbl=()=>{const f=$("d1").value,g=$("d2").value;return f||g?(f||"…")+" a "+(g||"…"):"Todo el tiempo"};
 function rkCalc(){
  const f=$("d1").value,g=$("d2").value;
